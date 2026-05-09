@@ -71,16 +71,51 @@ function showNotification(message) {
 
 function updateStats(tasks) {
     const completed = tasks.filter(t => t.progress >= 100).length;
-    const totalPomodoros = tasks.reduce((sum, t) => sum + (t.pomodoros_completed || 0), 0);
     
     const completedEl = document.getElementById('tasks-completed');
-    const pomodoroEl = document.getElementById('pomodoro-count');
-    const focusTimeEl = document.getElementById('focus-time');
     
     if (completedEl) completedEl.textContent = completed;
-    if (pomodoroEl) pomodoroEl.textContent = totalPomodoros;
-    if (focusTimeEl) focusTimeEl.textContent = (totalPomodoros * 25) + ' min';
 }
+
+
+// Add progress in minutes (converts to percentage)
+function addProgress(taskId, minutes) {
+    // Get task duration first
+    fetch('/Takda/public/index.php?url=api/task/get&id=' + taskId)
+        .then(r => r.json())
+        .then(task => {
+            const duration = task.estimated_duration;
+            const currentProgress = task.progress;
+            const currentMinutes = (currentProgress / 100) * duration;
+            const newMinutes = currentMinutes + minutes;
+            const newPercentage = Math.min(100, Math.round((newMinutes / duration) * 100));
+            
+            updateProgress(taskId, newPercentage);
+        });
+}
+
+// Preview progress via slider (UI only - does NOT save to DB)
+// Preview progress via slider (UI only - does NOT save to DB)
+function previewProgress(taskId, percentage) {
+    const pct = Math.max(0, Math.min(100, parseInt(percentage)) || 0);
+
+    // Update the slider-area percentage display (live preview)
+    const progressSpan = document.getElementById(`progress-${taskId}`);
+    if (progressSpan) progressSpan.textContent = pct + '%';
+
+    // Update the visual progress bar fill (live preview)
+    const progressFill = document.querySelector(`.task-card[data-task-id="${taskId}"] .progress-fill`);
+    if (progressFill) progressFill.style.width = pct + '%';
+
+    // DO NOT update the <small> element here - that only updates on save
+}
+
+// Mark task as complete (100%)
+function markComplete(taskId) {
+    updateProgress(taskId, 100);
+}
+
+
 
 // ========== DISPLAY FUNCTIONS ==========
 function displayFreeTime(slots) {
@@ -118,23 +153,111 @@ function displayTasks(tasks) {
                 <h4>${escapeHtml(task.title)}</h4>
                 <div class="task-meta">
                     <span>${task.subject}</span>
-                    <span>${task.estimated_duration} min</span>
+                    <span>Needed: ${task.estimated_duration} min</span>
                     <span>Due: ${formatDate(task.deadline)}</span>
                 </div>
+                
+                <!-- Progress Slider -->
+                <div class="progress-slider-container">
+                    <div class="progress-labels">
+                        <span>Progress:</span>
+                        <span class="progress-value" id="progress-${task.id}">
+                            ${Math.round(task.progress)}%
+                        </span>
+                    </div>
+                    <input type="range" 
+                           id="slider-${task.id}" 
+                           class="progress-slider" 
+                           min="0" 
+                           max="100" 
+                           step="5" 
+                           value="${task.progress}">
+                    <div class="progress-buttons">
+                        <button onclick="saveProgress(${task.id})" class="btn-save-progress">Save Progress</button>
+                        <button onclick="markComplete(${task.id})" class="btn-complete">Complete</button>
+                    </div>
+                </div>
+                
                 <div class="progress-bar-container">
                     <div class="progress-fill" style="width: ${task.progress}%"></div>
                 </div>
-                <small>${task.progress}% complete • ${task.pomodoros_completed} pomodoros</small>
+                <small>${Math.round(task.progress)}% complete</small>
             </div>
             <div class="task-actions">
                 <button class="btn-edit-task" onclick="openEditTaskModal(${task.id})">Edit</button>
                 <button class="btn-delete-task" onclick="deleteTask(${task.id})">Delete</button>
-                <button class="btn-pomodoro" onclick="openPomodoro(${task.id}, '${escapeHtml(task.title)}')">Focus</button>
             </div>
         </div>
     `).join('');
     
     updateStats(tasks);
+}
+
+// Save the progress when user clicks Save
+function saveProgress(taskId) {
+    const slider = document.getElementById(`slider-${taskId}`);
+    if (!slider) {
+        console.error('Slider not found for task:', taskId);
+        return;
+    }
+    
+    const percentage = parseInt(slider.value);
+    
+    fetch('/Takda/public/index.php?url=api/task/update-progress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+            id: taskId, 
+            progress: percentage 
+        })
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            showNotification(`Progress updated to ${percentage}%`);
+            
+            // Update ALL progress indicators
+            const taskCard = document.querySelector(`.task-card[data-task-id="${taskId}"]`);
+            if (taskCard) {
+                // Update the percentage text next to the slider
+                const progressSpan = document.getElementById(`progress-${taskId}`);
+                if (progressSpan) progressSpan.textContent = percentage + '%';
+                
+                // Update the progress bar fill
+                const progressFill = taskCard.querySelector('.progress-fill');
+                if (progressFill) progressFill.style.width = percentage + '%';
+                
+                // Update the small text at the bottom
+                const smallElement = taskCard.querySelector('.task-info > small');
+                if (smallElement) smallElement.textContent = percentage + '% complete';
+            }
+            
+            if (percentage >= 100) {
+                showNotification('Task completed! 🎉');
+                setTimeout(() => location.reload(), 1500);
+            }
+        } else {
+            showNotification('Error saving progress');
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showNotification('Network error');
+    });
+}
+
+// Mark task as complete
+function markComplete(taskId) {
+    // Set slider to 100 first
+    const slider = document.getElementById(`slider-${taskId}`);
+    if (slider) {
+        slider.value = 100;
+        // Update the display immediately
+        const progressSpan = document.getElementById(`progress-${taskId}`);
+        if (progressSpan) progressSpan.textContent = '100%';
+    }
+    // Then save
+    saveProgress(taskId);
 }
 
 function displayRecommendations(recommendations) {
@@ -154,7 +277,6 @@ function displayRecommendations(recommendations) {
             </div>
             <p>${rec.subject} • ${rec.duration} min • Due in ${rec.days_left} days</p>
             <div class="recommendation-actions">
-                <button class="btn-pomodoro" onclick="openPomodoro(${rec.task_id}, '${escapeHtml(rec.task_title)}')">Start Pomodoro</button>
                 <button class="btn-schedule" onclick="scheduleTask(${rec.task_id})">Schedule</button>
             </div>
         </div>
@@ -168,7 +290,7 @@ function renderTimetableGrid(timetableData) {
     
     container.innerHTML = '';
     
-    // DAY HEADER ROW - Separate row for days only
+    // DAY HEADER ROW
     const headerRow = document.createElement('div');
     headerRow.style.display = 'grid';
     headerRow.style.gridTemplateColumns = '80px repeat(7, 1fr)';
@@ -177,7 +299,7 @@ function renderTimetableGrid(timetableData) {
     headerRow.style.zIndex = '20';
     headerRow.style.backgroundColor = '#202f66';
     
-    // Empty cell for top-left corner (above time column)
+    // Empty corner
     const cornerCell = document.createElement('div');
     cornerCell.style.backgroundColor = '#202f66';
     cornerCell.style.borderBottom = '1px solid rgba(255,255,255,0.1)';
@@ -199,14 +321,17 @@ function renderTimetableGrid(timetableData) {
     });
     container.appendChild(headerRow);
     
-    // MAIN GRID - Time labels and content
+    // MAIN GRID
     const mainGrid = document.createElement('div');
     mainGrid.style.display = 'grid';
     mainGrid.style.gridTemplateColumns = '80px repeat(7, 1fr)';
     mainGrid.style.position = 'relative';
     mainGrid.style.backgroundColor = 'rgba(0,0,0,0.2)';
     
-    // Add time labels and content cells
+    // Get reference to cells for positioning blocks
+    const cells = [];
+    
+    // Add time labels and cells
     for (let hour = 0; hour < 24; hour++) {
         // Time label
         const timeLabel = document.createElement('div');
@@ -218,21 +343,23 @@ function renderTimetableGrid(timetableData) {
         timeLabel.style.left = '0';
         mainGrid.appendChild(timeLabel);
         
-        // Empty cells for each day (content will be added via absolute positioning)
-        for (let i = 0; i < 7; i++) {
+        // Cells for each day
+        for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
             const cell = document.createElement('div');
             cell.style.position = 'relative';
             cell.style.height = '60px';
             cell.style.borderBottom = '1px solid rgba(255,255,255,0.1)';
             cell.style.borderRight = '1px solid rgba(255,255,255,0.05)';
+            cell.setAttribute('data-hour', hour);
+            cell.setAttribute('data-day', dayIndex);
             mainGrid.appendChild(cell);
+            cells.push(cell);
         }
     }
     container.appendChild(mainGrid);
     
-    // Now add subject blocks with absolute positioning
+    // Add subject blocks
     DAYS.forEach((day, dayIndex) => {
-        const colIndex = dayIndex;
         const classes = timetableData[day] || [];
         
         classes.forEach(classItem => {
@@ -245,53 +372,56 @@ function renderTimetableGrid(timetableData) {
             const endMinutes = endHour * 60 + endMinute;
             const durationMinutes = endMinutes - startMinutes;
             
-            // Find the starting row (each row is 60px, starting from row index 0 at 12:00 AM)
-            const startRow = startMinutes / 60;
+            // Find the starting cell index
+            const startRow = startHour;
+            const cellIndex = (startRow * 7) + dayIndex;
             
-            // Create block element
-            const block = document.createElement('div');
-            block.className = 'subject-block';
-            if (type === 'task') {
-                block.setAttribute('data-type', 'task');
+            if (cellIndex >= 0 && cellIndex < cells.length) {
+                const startCell = cells[cellIndex];
+                
+                const block = document.createElement('div');
+                block.className = 'subject-block';
+                if (type === 'task') {
+                    block.setAttribute('data-type', 'task');
+                }
+                
+                const subjectColor = color || '#667eea';
+                block.style.background = `linear-gradient(135deg, ${subjectColor}, ${darkenColor(subjectColor)})`;
+                block.style.position = 'absolute';
+                block.style.top = '0';
+                block.style.left = '2px';
+                block.style.right = '2px';
+                block.style.height = `${durationMinutes}px`;
+                block.style.borderRadius = '8px';
+                block.style.padding = '8px';
+                block.style.cursor = 'pointer';
+                block.style.overflow = 'hidden';
+                block.style.zIndex = '10';
+                
+                block.onclick = () => {
+                    openClassModal(day, subject, start_time, end_time, subjectColor, classItem.type || 'class');
+                };
+                
+                block.innerHTML = `
+                    <div style="font-weight: bold; font-size: 0.8rem;">${escapeHtml(subject)}</div>
+                    <div style="font-size: 0.65rem; opacity: 0.8;">${formatTime(start_time)}-${formatTime(end_time)}</div>
+                `;
+                
+                startCell.appendChild(block);
             }
-            
-            const subjectColor = color || '#667eea';
-            block.style.background = `linear-gradient(135deg, ${subjectColor}, ${darkenColor(subjectColor)})`;
-            block.style.position = 'absolute';
-            block.style.left = `${colIndex * (100 / 7)}%`;
-            block.style.right = '0';
-            block.style.top = `${startRow * 60}px`;
-            block.style.height = `${durationMinutes}px`;
-            block.style.margin = '2px';
-            block.style.borderRadius = '8px';
-            block.style.padding = '8px';
-            block.style.cursor = 'pointer';
-            block.style.overflow = 'hidden';
-            block.style.zIndex = '10';
-            
-            block.onclick = () => {
-                openClassModal(day, subject, start_time, end_time, subjectColor, classItem.type || 'class');
-            };
-            
-            block.innerHTML = `
-                <div style="font-weight: bold; font-size: 0.8rem;">${escapeHtml(subject)}</div>
-                <div style="font-size: 0.65rem; opacity: 0.8;">${formatTime(start_time)}-${formatTime(end_time)}</div>
-            `;
-            
-            mainGrid.appendChild(block);
         });
     });
 }
 
 function loadTimetable() {
-    fetch('/Kairo2/public/index.php?url=api/timetable/get')
+    fetch('/Takda/public/index.php?url=api/timetable/get')
         .then(response => response.json())
         .then(data => renderTimetableGrid(data))
         .catch(error => console.error('Error loading timetable:', error));
 }
 
 function loadDashboard() {
-    fetch('/Kairo2/public/index.php?url=api/dashboard/data')
+    fetch('/Takda/public/index.php?url=api/dashboard/data')
         .then(response => response.json())
         .then(data => {
             displayFreeTime(data.free_slots);
@@ -304,7 +434,7 @@ function loadDashboard() {
 
 // ========== TASK MODALS ==========
 function showAddTaskModal() {
-    fetch('/Kairo2/public/index.php?url=api/subjects/list')
+    fetch('/Takda/public/index.php?url=api/subjects/list')
         .then(response => response.json())
         .then(subjects => {
             const select = document.getElementById('task-subject');
@@ -334,7 +464,7 @@ function saveTask() {
         return;
     }
     
-    fetch('/Kairo2/public/index.php?url=api/task/save', {
+    fetch('/Takda/public/index.php?url=api/task/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, subject, deadline, duration: parseInt(duration) })
@@ -354,7 +484,7 @@ function saveTask() {
 function deleteTask(taskId) {
     if (!confirm('Are you sure you want to delete this task?')) return;
     
-    fetch('/Kairo2/public/index.php?url=api/task/delete', {
+    fetch('/Takda/public/index.php?url=api/task/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: taskId })
@@ -364,7 +494,7 @@ function deleteTask(taskId) {
 }
 
 function openEditTaskModal(taskId) {
-    fetch('/Kairo2/public/index.php?url=api/task/get&id=' + taskId)
+    fetch('/Takda/public/index.php?url=api/task/get&id=' + taskId)
         .then(response => response.json())
         .then(task => {
             if (!task) {
@@ -372,7 +502,7 @@ function openEditTaskModal(taskId) {
                 return;
             }
             
-            fetch('/Kairo2/public/index.php?url=api/subjects/list')
+            fetch('/Takda/public/index.php?url=api/subjects/list')
                 .then(response => response.json())
                 .then(subjects => {
                     const modal = document.createElement('div');
@@ -419,7 +549,7 @@ function updateExistingTask(taskId, modal) {
         return;
     }
     
-    fetch('/Kairo2/public/index.php?url=api/task/update', {
+    fetch('/Takda/public/index.php?url=api/task/update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -464,16 +594,16 @@ function openAddClassModal() {
                 <input type="text" id="class-subject" placeholder="Subject Name" required>
                 <label>Choose Color:</label>
                 <div class="color-options">
-                    <div class="color-opt" data-color="#ef4444" style="background: #ef4444;"></div>
-                    <div class="color-opt" data-color="#f59e0b" style="background: #f59e0b;"></div>
-                    <div class="color-opt" data-color="#10b981" style="background: #10b981;"></div>
-                    <div class="color-opt" data-color="#3b82f6" style="background: #3b82f6;"></div>
-                    <div class="color-opt" data-color="#8b5cf6" style="background: #8b5cf6;"></div>
-                    <div class="color-opt" data-color="#ec4899" style="background: #ec4899;"></div>
-                    <div class="color-opt" data-color="#06b6d4" style="background: #06b6d4;"></div>
-                    <div class="color-opt" data-color="#84cc16" style="background: #84cc16;"></div>
-                    <div class="color-opt" data-color="#f97316" style="background: #f97316;"></div>
-                    <div class="color-opt" data-color="#a855f7" style="background: #a855f7;"></div>
+                    <div class="color-opt" data-color="#d85845" style="background: #d85845;"></div>
+                    <div class="color-opt" data-color="#e9a733" style="background: #e9a733;"></div>
+                    <div class="color-opt" data-color="#45a17c" style="background: #45a17c;"></div>
+                    <div class="color-opt" data-color="#4b8ae8" style="background: #4b8ae8;"></div>
+                    <div class="color-opt" data-color="#7f61c7" style="background: #7f61c7;"></div>
+                    <div class="color-opt" data-color="#c26192" style="background: #c26192;"></div>
+                    <div class="color-opt" data-color="#52b0b2" style="background: #52b0b2;"></div>
+                    <div class="color-opt" data-color="#90d063" style="background: #90d063;"></div>
+                    <div class="color-opt" data-color="#dc9d56" style="background: #dc9d56;"></div>
+                    <div class="color-opt" data-color="#b380e6" style="background: #b380e6;"></div>
                 </div>
                 <input type="hidden" id="selected-color" value="#ef4444">
                 <input type="time" id="class-start" value="09:00" required>
@@ -504,7 +634,7 @@ function openAddClassModal() {
         const end_time = modal.querySelector('#class-end').value;
         const color = modal.querySelector('#selected-color').value;
         
-        fetch('/Kairo2/public/index.php?url=api/timetable/save', {
+        fetch('/Takda/public/index.php?url=api/timetable/save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ day, subject, start_time, end_time, color })
@@ -622,7 +752,7 @@ function updateClassFromModal(modal, oldDay, oldSubject, oldStartTime) {
         return;
     }
     
-    fetch('/Kairo2/public/index.php?url=api/timetable/get')
+    fetch('/Takda/public/index.php?url=api/timetable/get')
         .then(response => response.json())
         .then(data => {
             if (data[oldDay]) {
@@ -640,7 +770,7 @@ function updateClassFromModal(modal, oldDay, oldSubject, oldStartTime) {
                 color: newColor
             });
             
-            return fetch('/Kairo2/public/index.php?url=api/timetable/save', {
+            return fetch('/Takda/public/index.php?url=api/timetable/save', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
@@ -661,7 +791,7 @@ function deleteClassFromModal(day, subject, start_time, type = 'class') {
     if (isScheduledTask) {
         const taskName = subject.replace('Book ', '').trim();
         
-        fetch('/Kairo2/public/index.php?url=api/schedule/delete', {
+        fetch('/Takda/public/index.php?url=api/schedule/delete', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
@@ -686,7 +816,7 @@ function deleteClassFromModal(day, subject, start_time, type = 'class') {
             showNotification('Network error');
         });
     } else {
-        fetch('/Kairo2/public/index.php?url=api/timetable/delete', {
+        fetch('/Takda/public/index.php?url=api/timetable/delete', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
@@ -713,22 +843,9 @@ function deleteClassFromModal(day, subject, start_time, type = 'class') {
     }
 }
 
-// ========== POMODORO ==========
-function openPomodoro(taskId, taskTitle) {
-    currentTaskId = taskId;
-    document.getElementById('pomodoro-modal').style.display = 'block';
-    document.getElementById('pomodoro-title').textContent = taskTitle;
-    if (typeof resetTimer === 'function') resetTimer();
-}
-
-function closePomodoroModal() {
-    document.getElementById('pomodoro-modal').style.display = 'none';
-    if (typeof stopTimer === 'function') stopTimer();
-}
-
 // ========== SCHEDULE FUNCTIONS ==========
 function scheduleTask(taskId) {
-    fetch('/Kairo2/public/index.php?url=api/schedule/slots', {
+    fetch('/Takda/public/index.php?url=api/schedule/slots', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ task_id: taskId })
@@ -841,7 +958,7 @@ function scheduleWithStartTime(taskId, date, startTime, duration, originalEndTim
         return;
     }
     
-    fetch('/Kairo2/public/index.php?url=api/schedule/save', {
+    fetch('/Takda/public/index.php?url=api/schedule/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -893,7 +1010,7 @@ function formatDateShort(dateStr) {
 function selectSlot(taskId, date, startTime, endTime) {
     if (!confirm(`Schedule this task for ${formatDateShort(date)} at ${formatTime(startTime)}?`)) return;
     
-    fetch('/Kairo2/public/index.php?url=api/schedule/save', {
+    fetch('/Takda/public/index.php?url=api/schedule/save', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -916,22 +1033,12 @@ function selectSlot(taskId, date, startTime, endTime) {
     .catch(error => console.error('Error:', error));
 }
 
-function updateProgress(taskId, duration) {
-    fetch('/Kairo2/public/index.php?url=api/pomodoro/update', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task_id: taskId, duration: duration })
-    })
-    .then(() => location.reload())
-    .catch(error => console.error('Error:', error));
-}
+
 
 // ========== CLICK OUTSIDE MODAL ==========
 window.onclick = function(event) {
     const taskModal = document.getElementById('task-modal');
-    const pomoModal = document.getElementById('pomodoro-modal');
     if (event.target === taskModal) closeTaskModal();
-    if (event.target === pomoModal) closePomodoroModal();
 }
 
 // ========== INITIALIZATION ==========

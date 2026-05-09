@@ -1,6 +1,6 @@
 <?php
 $host = 'localhost';
-$dbname = 'kairo';
+$dbname = 'takdaDB';
 $username = 'root';
 $password = '';
 

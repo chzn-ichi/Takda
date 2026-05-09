@@ -23,7 +23,7 @@ class AuthController {
         
         if (empty($username) || empty($password)) {
             $_SESSION['error'] = 'Please fill all fields';
-            header('Location: /Kairo/public/index.php?url=dashboard');
+            header('Location: /Takda/public/index.php?url=dashboard');
             exit;
         }
         
@@ -31,14 +31,14 @@ class AuthController {
         
         if (!$user || !$this->userModel->verifyPassword($user, $password)) {
             $_SESSION['error'] = 'Invalid username or password';
-            header('Location: /Kairo/login');
+            header('Location: /Takda/login');
             exit;
         }
         
         $_SESSION['user_id'] = $user['id'];
         $_SESSION['username'] = $user['username'];
         
-        header('Location: /Kairo/dashboard');
+        header('Location:/Takda/dashboard');
         exit;
     }
     
@@ -51,33 +51,33 @@ class AuthController {
         // Validation
         if (empty($username) || empty($email) || empty($password)) {
             $_SESSION['error'] = 'Please fill all fields';
-            header('Location: /Kairo/register');
+            header('Location: /Takda/register');
             exit;
         }
         
         if ($password !== $confirmPassword) {
             $_SESSION['error'] = 'Passwords do not match';
-            header('Location: /Kairo/register');
+            header('Location: /Takda/register');
             exit;
         }
         
         if (strlen($password) < 6) {
             $_SESSION['error'] = 'Password must be at least 6 characters';
-            header('Location: /Kairo/register');
+            header('Location: /Takda/register');
             exit;
         }
         
         // Check if username exists
         if ($this->userModel->findByUsername($username)) {
             $_SESSION['error'] = 'Username already taken';
-            header('Location: /Kairo/register');
+            header('Location: /Takda/register');
             exit;
         }
         
         // Check if email exists
         if ($this->userModel->findByEmail($email)) {
             $_SESSION['error'] = 'Email already registered';
-            header('Location: /Kairo/register');
+            header('Location: /Takda/register');
             exit;
         }
         
@@ -86,17 +86,17 @@ class AuthController {
         
         if ($result) {
             $_SESSION['success'] = 'Account created! Please login.';
-            header('Location: /Kairo/login');
+            header('Location: /Takda/login');
         } else {
             $_SESSION['error'] = 'Error creating account';
-            header('Location: /Kairo/register');
+            header('Location: /Takda/register');
         }
         exit;
     }
     
     public function logout() {
         session_destroy();
-        header('Location: /Kairo/login');
+        header('Location: /Takda/login');
         exit;
     }
 }

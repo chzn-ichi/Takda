@@ -68,7 +68,7 @@ if ($url === 'login') {
 $protectedRoutes = ['', 'dashboard', 'tasks', 'timetable'];
 
 if (in_array($url, $protectedRoutes) && !isset($_SESSION['user_id'])) {
-    header('Location: /Kairo/login');
+    header('Location: /Takda/login');
     exit;
 }
 
@@ -98,6 +98,10 @@ if (strpos($url, 'api/') === 0) {
             $controller = new TaskController();
             $controller->delete();
             break;
+        case 'task/update-progress':
+            $controller = new TaskController();
+            $controller->updateProgress();
+            break;
         case 'timetable/get':
             $controller = new TimetableController();
             $controller->get();
@@ -122,10 +126,6 @@ if (strpos($url, 'api/') === 0) {
             $controller = new ScheduleController();
             $controller->delete();
             break;
-        case 'pomodoro/update':
-            $controller = new PomodoroController();
-            $controller->updateProgress();
-            break;
         case 'subjects/list':
             $controller = new TimetableController();
             $controller->getSubjects();
@@ -144,16 +144,13 @@ if (strpos($url, 'api/') === 0) {
 switch($url) {
     case '':
     case 'dashboard':
+    case 'timetable':
         $controller = new DashboardController();
-        $controller->index();
+        $controller->timetablePage();
         break;
     case 'tasks':
-        $controller = new TaskController();
-        $controller->index();
-        break;
-    case 'timetable':
-        $controller = new TimetableController();
-        $controller->index();
+        $controller = new DashboardController();
+        $controller->tasksPage();
         break;
     default:
         http_response_code(404);

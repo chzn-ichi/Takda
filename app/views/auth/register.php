@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register - Takda</title>
-    <link rel="stylesheet" href="/Kairo/public/css/style.css">
+    <link rel="stylesheet" href="/Takda/public/css/style.css">
 </head>
 <body class="auth-page">
     <div class="auth-container">
@@ -13,7 +13,7 @@
             <div class="auth-branding">
                 <div class="branding-content">
                     <div class="brand-icon">
-                        <img src="/Kairo/public/assets/logo.png" alt="Takda Logo" class="logo-image">
+                        <img src="/Takda/public/assets/logo.png" alt="Takda Logo" class="logo-image">
                     </div>
                     <h1>Takda</h1>
                     <p class="tagline">Manage your academic schedule efficiently with our comprehensive timetable management system.</p>
@@ -49,7 +49,7 @@
                         <div class="auth-error"><?php echo $_SESSION['error']; unset($_SESSION['error']); ?></div>
                     <?php endif; ?>
                     
-                    <form method="POST" action="/Kairo/public/index.php?url=register">
+                    <form method="POST" action="/Takda/public/index.php?url=register">
                         <div class="input-group">
                             <input type="text" name="fullname" placeholder="Full Name" required>
                         </div>
@@ -70,7 +70,7 @@
                         <button type="submit" class="register-btn">Register Now</button>
                         
                         <p class="login-link">
-                            Already have an account? <a href="/Kairo/login">Login here</a>
+                            Already have an account? <a href="/Takda/login">Login here</a>
                         </p>
                     </form>
                 </div>

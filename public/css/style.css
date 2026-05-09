@@ -5,7 +5,7 @@
 }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    font-family: 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
     background: #202f66;
     min-height: 100vh;
     color: #fff;
@@ -192,7 +192,6 @@ body {
 
 .login-link {
     text-align: center;
-    color: #666;
     font-size: 0.85rem;
 }
 
@@ -301,6 +300,7 @@ header .tagline {
     border-radius: 12px;
     background: rgba(0, 0, 0, 0.2);
     position: relative;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
 }
 
 .timetable-grid-container::-webkit-scrollbar {
@@ -438,15 +438,6 @@ header .tagline {
     gap: 10px;
 }
 
-.btn-pomodoro {
-    background: #ef4444;
-    border: none;
-    padding: 6px 12px;
-    border-radius: 6px;
-    color: white;
-    cursor: pointer;
-    font-size: 0.8rem;
-}
 
 .btn-schedule {
     background: #3b82f6;
@@ -459,8 +450,10 @@ header .tagline {
 }
 
 /* ========== TASKS SECTION ========== */
-.tasks-section {
-    width: 100%;
+.tasks-section, .recommendations-section, .stats-card {
+    width: 80%;
+    margin: 0 auto;
+    margin-bottom: 2%;
 }
 
 .tasks-header {
@@ -512,7 +505,7 @@ header .tagline {
     font-size: 0.75rem;
 }
 
-.btn-edit-task:hover, .btn-delete-task:hover, .btn-pomodoro:hover {
+.btn-edit-task:hover, .btn-delete-task:hover {
     transform: translateY(-2px);
 }
 
@@ -583,9 +576,6 @@ header .tagline {
     background: #e5b43c;
 }
 
-.modal-pomodoro {
-    max-width: 600px;
-}
 
 .close {
     float: right;
@@ -598,76 +588,6 @@ header .tagline {
     color: #fff;
 }
 
-.timer-display {
-    font-size: 4rem;
-    text-align: center;
-    font-family: monospace;
-    margin: 30px 0;
-}
-
-.timer-controls {
-    display: flex;
-    justify-content: center;
-    gap: 15px;
-    margin-bottom: 20px;
-}
-
-.timer-controls button {
-    padding: 10px 20px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 1rem;
-}
-
-.btn-start {
-    background: #22c55e;
-    color: white;
-}
-
-.btn-pause {
-    background: #f59e0b;
-    color: white;
-}
-
-.btn-reset {
-    background: #6b7280;
-    color: white;
-}
-
-.timer-presets {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    margin: 20px 0;
-    flex-wrap: wrap;
-}
-
-.timer-presets button, .custom-preset button {
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    padding: 8px 16px;
-    border-radius: 8px;
-    color: white;
-    cursor: pointer;
-}
-
-.custom-preset {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    margin-top: 15px;
-    flex-wrap: wrap;
-}
-
-.custom-preset input {
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    padding: 8px;
-    border-radius: 8px;
-    color: white;
-    width: 100px;
-}
 
 #task-form, #add-class-form {
     display: flex;
@@ -729,6 +649,78 @@ header .tagline {
     outline: none;
     border-color: #ffc342;
 }
+
+
+/* Progress Slider Styles */
+.progress-slider-container {
+    margin: 10px 0;
+    padding: 10px 0;
+}
+
+.progress-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 0.8rem;
+    color: #a0aec0;
+}
+
+.progress-slider {
+    width: 100%;
+    height: 6px;
+    -webkit-appearance: none;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 5px;
+    outline: none;
+}
+
+.progress-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffc342;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.progress-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+}
+
+.progress-buttons {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.progress-buttons button {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: 4px 10px;
+    border-radius: 15px;
+    color: white;
+    cursor: pointer;
+    font-size: 0.7rem;
+    transition: all 0.2s;
+}
+
+.progress-buttons button:hover {
+    background: #ffc342;
+    color: #202f66;
+}
+
+.btn-complete {
+    background: #22c55e !important;
+    border-color: #22c55e !important;
+}
+
+.btn-complete:hover {
+    background: #16a34a !important;
+    color: white !important;
+}
+
 
 @keyframes slideIn {
     from {
@@ -792,6 +784,34 @@ header .tagline {
     content: '...';
     animation: dots 1.5s steps(4, end) infinite;
 }
+
+/* Navigation between pages */
+/* Navigation buttons */
+.page-header {
+    display: flex;
+    justify-content: flex-start;
+    margin-bottom: 20px;
+}
+
+.nav-btn {
+    background: #ffc342;
+    border: none;
+    padding: 8px 20px;
+    border-radius: 30px;
+    color: #202f66;
+    font-weight: bold;
+    font-size: 0.85rem;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.3s;
+    display: inline-block;
+}
+
+.nav-btn:hover {
+    background: #e5b43c;
+    transform: translateY(-2px);
+}
+
 
 @keyframes dots {
     0%, 20% { content: '.'; }

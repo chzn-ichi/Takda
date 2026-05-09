@@ -22,25 +22,16 @@ class DashboardController {
         $freeSlots = $this->timetableModel->getFreeSlots($currentDay);
         $recommendations = $this->getRecommendations($tasks, $freeSlots);
         
-        // Calculate stats
+        // Calculate stats (Pomodoro removed)
         $completedTasks = 0;
-        $totalPomodoros = 0;
         foreach ($tasks as $task) {
             if ($task['progress'] >= 100) $completedTasks++;
-            $totalPomodoros += $task['pomodoros_completed'];
         }
-        $focusTime = $totalPomodoros * 25;
         
-        // Make sure variables are available in the view
-        // The view file (app/views/dashboard/index.php) will have access to:
-        // $tasks, $timetable, $freeSlots, $recommendations, $completedTasks, $totalPomodoros, $focusTime
-        
-        // Capture the dashboard view into $content
         ob_start();
         require_once __DIR__ . '/../views/dashboard/index.php';
         $content = ob_get_clean();
         
-        // Load the layout (which uses $content)
         require_once __DIR__ . '/../views/layouts/main.php';
     }
 
@@ -100,4 +91,36 @@ class DashboardController {
         
         return array_slice($recommendations, 0, 5);
     }
+
+    public function timetablePage() {
+        $currentDay = date('l');
+        
+        $timetable = $this->timetableModel->getWeekly();
+        $freeSlots = $this->timetableModel->getFreeSlots($currentDay);
+        
+        ob_start();
+        require_once __DIR__ . '/../views/dashboard/timetable.php';
+        $content = ob_get_clean();
+        
+        require_once __DIR__ . '/../views/layouts/main.php';
+    }
+
+    public function tasksPage() {
+        $tasks = $this->taskModel->getAll();
+        $freeSlots = $this->timetableModel->getFreeSlots(date('l'));
+        $recommendations = $this->getRecommendations($tasks, $freeSlots);
+        
+        // Calculate stats (Pomodoro removed)
+        $completedTasks = 0;
+        foreach ($tasks as $task) {
+            if ($task['progress'] >= 100) $completedTasks++;
+        }
+        
+        ob_start();
+        require_once __DIR__ . '/../views/dashboard/tasks.php';
+        $content = ob_get_clean();
+        
+        require_once __DIR__ . '/../views/layouts/main.php';
+    }
 }
+?>
